@@ -107,11 +107,18 @@ final class ClaudeDictation: LiveDictation {
     private var result: Result<String, Error>?
     private var waiting: [(Result<String, Error>) -> Void] = []
 
-    init() {
+    init(onPreview: @escaping (String) -> Void) {
         queue.async {
             do {
-                self.stream = try VoiceStream(token: ClaudeVoice().token(), live: true, queue: self.queue) { result in
-                    if case .failure(let error) = result { self.failLive(error) } else { self.deliver(result) }
+                self.stream = try VoiceStream(
+                    token: ClaudeVoice().token(), live: true, queue: self.queue, onPreview: onPreview
+                ) { result in
+                    if case .failure(let error) = result {
+                        onPreview("")
+                        self.failLive(error)
+                    } else {
+                        self.deliver(result)
+                    }
                 }
             } catch {
                 self.liveFailed = true
@@ -198,6 +205,7 @@ private final class VoiceStream {
     /// A finished recording sent in one go is far ahead of the service, so an endpoint then may
     /// only be a pause between sentences.
     private let live: Bool
+    private let onPreview: ((String) -> Void)?
     private var completion: ((Result<String, Error>) -> Void)?
     private var outbox: [URLSessionWebSocketTask.Message] = []
     private var sending = false
@@ -208,7 +216,8 @@ private final class VoiceStream {
     private var segments: [String] = []
     private var partial = ""
 
-    init(token: String, live: Bool, queue: DispatchQueue, completion: @escaping (Result<String, Error>) -> Void) {
+    init(token: String, live: Bool, queue: DispatchQueue, onPreview: ((String) -> Void)? = nil,
+         completion: @escaping (Result<String, Error>) -> Void) {
         var url = URLComponents()
         url.scheme = "wss"
         url.host = "api.anthropic.com"
@@ -233,6 +242,7 @@ private final class VoiceStream {
         socket = session.webSocketTask(with: request)
         self.queue = queue
         self.live = live
+        self.onPreview = onPreview
         self.completion = completion
         socket.resume()
         receive()
@@ -349,7 +359,10 @@ private final class VoiceStream {
         guard let message = try? JSONDecoder().decode(Message.self, from: data) else { return }
         switch message.type {
         case "TranscriptText", "TranscriptInterim":
-            if let text = message.data, !text.isEmpty { partial = text }
+            if let text = message.data, !text.isEmpty, text != partial {
+                partial = text
+                if !closing { onPreview?(transcript()) }
+            }
             if closed {
                 // Still transcribing. Claude Code stops its 1.5 s wait here; a recording sent
                 // in one go restarts its quiet period instead.

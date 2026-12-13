@@ -9,6 +9,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         var useOpenAIKey: () -> Void
         var saveOpenAIKey: (String) -> Bool
         var removeOpenAIKey: () -> Void
+        var livePreviewEnabled: () -> Bool
+        var setLivePreview: (Bool) -> Void
         /// The active shortcut, or nil when none could be registered.
         var shortcut: () -> Shortcut?
         var customShortcuts: () -> [Shortcut]
@@ -107,6 +109,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         var views: [NSView] = []
         views += section("Transcription", "Claude Code and Codex are free with your subscription.")
         views += services.harnessRows(state.services)
+        let preview = NSButton(checkboxWithTitle: "Live Preview for Claude Code", target: self,
+                               action: #selector(toggleLivePreview(_:)))
+        preview.state = hooks.livePreviewEnabled() ? .on : .off
+        views.append(preview)
         views += services.keyRows(state.services)
         views.append(spacer())
         views += section("Shortcut", "Hold a shortcut while you talk, or tap Caps Lock to start and stop.")
@@ -196,6 +202,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     // MARK: - Actions
+
+    @objc private func toggleLivePreview(_ sender: NSButton) {
+        hooks.setLivePreview(sender.state == .on)
+    }
 
     @objc private func selectShortcut(_ sender: ShortcutRadio) {
         guard let choice = sender.shortcut else { return }

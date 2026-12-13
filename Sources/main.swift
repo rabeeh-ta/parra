@@ -4,6 +4,13 @@ import Carbon
 
 private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let defaults = UserDefaults.standard
+    private var livePreviewEnabled: Bool {
+        get { defaults.object(forKey: "claudeLivePreview") as? Bool ?? true }
+        set {
+            defaults.set(newValue, forKey: "claudeLivePreview")
+            if !newValue, recording != nil { indicator.updatePreview("") }
+        }
+    }
     private let microphone = Microphone()
     private let indicator = Indicator()
     private var harness = Harness.claude
@@ -177,6 +184,8 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     OpenAIKey.remove()
                     self.defaults.removeObject(forKey: "useOpenAIKey")
                 },
+                livePreviewEnabled: { [unowned self] in self.livePreviewEnabled },
+                setLivePreview: { [unowned self] in self.livePreviewEnabled = $0 },
                 shortcut: { [unowned self] in self.hotkey != nil || self.capsLock != nil ? self.shortcut : nil },
                 customShortcuts: { [unowned self] in self.customShortcuts },
                 selectShortcut: { [unowned self] in self.chooseShortcut($0) },
@@ -511,6 +520,7 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
         case .authorized:
+            let id = UUID()
             // Connect now, so the audio streams while the person talks.
             var live: LiveDictation?
             if usingKey {
@@ -520,9 +530,13 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
                 live = OpenAIDictation(key: key)
             } else if harness == .claude {
-                live = ClaudeDictation()
+                live = ClaudeDictation { [weak self] text in
+                    DispatchQueue.main.async {
+                        guard let self, self.recording == id, self.livePreviewEnabled else { return }
+                        self.indicator.updatePreview(text)
+                    }
+                }
             }
-            let id = UUID()
             recording = id
             liveDictation = live
             audio.removeAll(keepingCapacity: true)
