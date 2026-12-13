@@ -9,7 +9,9 @@ struct Shortcut: Codable, Equatable {
     static let initial = Shortcut(code: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey), label: "⌃⌥Space")
     static let f8 = Shortcut(code: UInt32(kVK_F8), modifiers: 0, label: "F8")
     static let capsLock = Shortcut(code: UInt32(kVK_CapsLock), modifiers: 0, label: "Caps Lock")
-    static let holdOptions = [initial, f8]
+    static let rightCommand = Shortcut(code: UInt32(kVK_RightCommand), modifiers: 0, label: "Right ⌘")
+    static let holdOptions = [initial, f8, rightCommand]
+    var needsMonitoring: Bool { usesCapsLock || self == .rightCommand }
     static let builtIns = holdOptions + [capsLock]
 
     var usesCapsLock: Bool { self == Self.capsLock }

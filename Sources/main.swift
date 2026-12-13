@@ -12,6 +12,7 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var shortcut = Shortcut.initial
     private var customShortcuts: [Shortcut] = []
     private var hotkey: EventHotKeyRef?
+    private var rightCommand: RightCommandKey?
     private var capsLock: CapsLockKey?
     private var eventHandler: EventHandlerRef?
     private var recording: UUID?
@@ -109,9 +110,9 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return noErr
         }, types.count, &types, Unmanaged.passUnretained(self).toOpaque(), &eventHandler)
         if !register(saved ?? .initial) {
-            if saved?.usesCapsLock == true {
+            if let saved, saved.needsMonitoring {
                 let fallback = register(.initial) ? " · Using ⌃⌥Space" : ""
-                indicator.show("Caps Lock unavailable" + fallback, dismissAfter: 5)
+                indicator.show(saved.label + " unavailable" + fallback, dismissAfter: 5)
             } else {
                 indicator.show("Shortcut unavailable. Choose another in Parra Settings.", dismissAfter: 4)
             }
@@ -177,7 +178,7 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     OpenAIKey.remove()
                     self.defaults.removeObject(forKey: "useOpenAIKey")
                 },
-                shortcut: { [unowned self] in self.hotkey != nil || self.capsLock != nil ? self.shortcut : nil },
+                shortcut: { [unowned self] in self.hotkey != nil || self.capsLock != nil || self.rightCommand != nil ? self.shortcut : nil },
                 customShortcuts: { [unowned self] in self.customShortcuts },
                 selectShortcut: { [unowned self] in self.chooseShortcut($0) },
                 recordShortcut: { [unowned self] in self.recordShortcut() },
@@ -193,18 +194,31 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         updateTimer?.invalidate()
         microphone.stop()
+        rightCommand = nil
         capsLock = nil
         if let hotkey { UnregisterEventHotKey(hotkey) }
         if let eventHandler { RemoveEventHandler(eventHandler) }
     }
 
     private func register(_ choice: Shortcut) -> Bool {
-        if choice.usesCapsLock {
-            if capsLock != nil { return true }
-            guard let key = CapsLockKey(onTap: { [weak self] in self?.toggleRecording() }) else { return false }
+        if choice.needsMonitoring {
+            if choice.usesCapsLock {
+                if capsLock != nil { return true }
+                guard let key = CapsLockKey(onTap: { [weak self] in self?.toggleRecording() }) else { return false }
+                capsLock = key
+                rightCommand = nil
+            } else {
+                if rightCommand != nil { return true }
+                guard let key = RightCommandKey(
+                    press: { [weak self] in self?.press() },
+                    release: { [weak self] in self?.release() },
+                    cancel: { [weak self] in self?.cancelRecording() }
+                ) else { return false }
+                rightCommand = key
+                capsLock = nil
+            }
             if let hotkey { UnregisterEventHotKey(hotkey) }
             hotkey = nil
-            capsLock = key
             shortcut = choice
             return true
         }
@@ -216,6 +230,7 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
               let next else { return false }
         if let hotkey { UnregisterEventHotKey(hotkey) }
         hotkey = next
+        rightCommand = nil
         capsLock = nil
         shortcut = choice
         return true
@@ -437,10 +452,10 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @discardableResult
     private func activate(_ choice: Shortcut) -> Bool {
-        if choice.usesCapsLock, !CGPreflightListenEventAccess(), !CGRequestListenEventAccess() {
+        if choice.needsMonitoring, !CGPreflightListenEventAccess(), !CGRequestListenEventAccess() {
             let alert = NSAlert()
-            alert.messageText = "Caps Lock needs Input Monitoring"
-            alert.informativeText = "Enable Parra under Privacy & Security → Input Monitoring. If macOS asks you to quit, reopen Parra. Then choose Shortcut → Caps Lock again. Your current shortcut still works."
+            alert.messageText = choice.label + " needs Input Monitoring"
+            alert.informativeText = "Enable Parra under Privacy & Security → Input Monitoring. If macOS asks you to quit, reopen Parra. Then choose Shortcut → \(choice.label) again. Your current shortcut still works."
             alert.addButton(withTitle: "Open Settings")
             alert.addButton(withTitle: "Cancel")
             NSApp.activate(ignoringOtherApps: true)
@@ -451,7 +466,7 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return false
         }
         guard register(choice) else {
-            let message = choice.usesCapsLock ? "Caps Lock unavailable. Check Input Monitoring." : choice.label + " is already in use"
+            let message = choice.needsMonitoring ? choice.label + " unavailable. Check Input Monitoring." : choice.label + " is already in use"
             indicator.show(message, dismissAfter: 4)
             return false
         }
@@ -559,6 +574,16 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.releasing = false
             self.stopRecording()
         }
+    }
+
+    private func cancelRecording() {
+        guard recording != nil, !releasing else { return }
+        recording = nil
+        microphone.stop()
+        liveDictation?.cancel()
+        liveDictation = nil
+        audio = Data()
+        indicator.hide()
     }
 
     private func stopRecording() {
