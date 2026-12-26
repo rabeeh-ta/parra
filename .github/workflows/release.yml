@@ -13,7 +13,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  windows:
+    if: github.ref == 'refs/heads/master'
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Windows app
+        shell: powershell
+        env:
+          PARRA_RELEASE_BUILD: ${{ github.run_number }}
+          PARRA_RELEASE_REPOSITORY: ${{ github.repository }}
+        run: ./build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/Parra.exe
+          if-no-files-found: error
+  # Both apps go into one release, because each looks for its update in the latest one.
   release:
+    needs: windows
     if: github.ref == 'refs/heads/master'
     runs-on: macos-15
     permissions:
@@ -47,6 +67,10 @@ jobs:
           PARRA_RELEASE_BUILD: ${{ github.run_number }}
           PARRA_RELEASE_REPOSITORY: ${{ github.repository }}
         run: ./package-dmg.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: dist
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,9 +79,9 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists."
           else
-            gh release create "$tag" dist/Parra.dmg --target "$GITHUB_SHA" \
+            gh release create "$tag" dist/Parra.dmg dist/Parra.exe --target "$GITHUB_SHA" \
               --title "Parra ${GITHUB_SHA:0:8}" --latest \
-              --notes "Universal build for macOS 11+. Dictation requires a compatible Claude Code or Codex CLI and login. This build is not notarized. If macOS says Apple could not verify Parra, open System Settings → Privacy & Security, scroll down to Security and click Open Anyway."
+              --notes "Parra.dmg is a universal build for macOS 11+, Parra.exe is for Windows 10 and 11. Dictation requires a compatible Claude Code or Codex CLI and login. Neither is verified by Apple or Microsoft. If macOS says Apple could not verify Parra, open System Settings → Privacy & Security, scroll down to Security and click Open Anyway. If Windows says it protected your PC, click More info, then Run anyway."
           fi
       - name: Prepare site for this release
         run: |

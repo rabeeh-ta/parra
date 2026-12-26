@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Claude Code and Codex already include speech-to-text. Parra is a tiny Mac menu bar app that brings it to every app, with no extra dictation subscription or local model.">
+  <meta name="description" content="Claude Code and Codex already include speech-to-text. Parra is a tiny app for Mac and Windows that brings it to every app, with no extra dictation subscription or local model.">
   <title>Parra — You already have a dictation app</title>
   <link rel="icon" href="logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,10 +21,14 @@
 
       <section class="intro" aria-labelledby="title">
         <h1 id="title">You already have<em>a dictation app.</em></h1>
-        <p class="sub">Claude Code and Codex come with <span class="nowrap">speech-to-text</span> built in. Parra puts it behind one shortcut, in every app on your Mac.</p>
+        <p class="sub">Claude Code and Codex come with <span class="nowrap">speech-to-text</span> built in. Parra puts it behind one shortcut, in every Mac or PC app.</p>
         <div class="actions">
           <a class="button dark" href="https://github.com/rabeeh-ta/parra/releases/latest/download/Parra.dmg">
             Download for Mac
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+          </a>
+          <a class="button dark" href="https://github.com/rabeeh-ta/parra/releases/latest/download/Parra.exe">
+            Download for Windows
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg>
           </a>
           <a class="button light github" href="https://github.com/rabeeh-ta/parra" aria-label="Star Parra on GitHub">
@@ -33,13 +37,13 @@
             <span class="count" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .9l2.2 4.5 4.9.7-3.6 3.5.9 4.9L8 12.2l-4.4 2.3.9-4.9L.9 6.1l4.9-.7z"/></svg><span></span></span>
           </a>
         </div>
-        <a class="unblock-link" href="#open-anyway">Mac says it can’t verify Parra? Here’s the fix</a>
+        <a class="unblock-link" href="#open-anyway">Mac or Windows blocks Parra? Here’s the fix</a>
       </section>
 
       <div class="seal" aria-hidden="true">
         <svg class="seal-text" viewBox="0 0 100 100">
           <defs><path id="seal-path" d="M50 50m-39 0a39 39 0 1 1 78 0a39 39 0 1 1-78 0"/></defs>
-          <text><textPath href="#seal-path" textLength="243" lengthAdjust="spacing">For macOS 11+ · Apple silicon &amp; Intel ·</textPath></text>
+          <text><textPath href="#seal-path" textLength="243" lengthAdjust="spacing">For macOS 11+ · Windows 10 &amp; 11 ·</textPath></text>
         </svg>
         <img class="mark" src="mic-mark.png" alt="" width="32" height="66">
       </div>
@@ -105,7 +109,7 @@
 
       <div class="note keys">
         <span class="rule" aria-hidden="true"></span>
-        <p>Hold ⌃⌥Space or tap Caps Lock.<br>Or record your own shortcut.</p>
+        <p>Hold Ctrl+Alt+Space (⌃⌥Space),<br>tap Caps Lock, or record your own.</p>
         <span class="caps" aria-hidden="true">
           <span>⌃</span><span>⌥</span><span>⇪</span><span class="plus">+</span>
         </span>
@@ -124,7 +128,7 @@
   <section class="how" id="how" aria-labelledby="how-title">
     <div class="how-inner">
       <h2 id="how-title">It runs on<em>your own login.</em></h2>
-      <p class="how-sub">Parra has no account, model or server of its own. It uses the Claude Code or Codex that’s already installed and signed in on your Mac.</p>
+      <p class="how-sub">Parra has no account, model or server of its own. It uses the Claude Code or Codex that’s already installed and signed in on your computer.</p>
 
       <div class="visual">
         <figure class="stage">
@@ -173,6 +177,11 @@
               <li>Next to “Parra.app” was blocked, click <b>Open Anyway</b>, then confirm with your password.</li>
             </ol>
             <p>Parra then installs and opens. You only do this once. No button? Double-click Parra again first: it shows for about an hour after macOS blocks the app. On macOS 11 or 12, look in System Preferences › Security &amp; Privacy › General.</p>
+            <h4>If Windows says it protected your PC</h4>
+            <ol>
+              <li>Click <b>More info</b>.</li>
+              <li>Click <b>Run anyway</b>.</li>
+            </ol>
           </div>
         </aside>
         <p class="fine">Parra has <strong>no servers</strong> and <strong>saves no audio</strong>. Your voice goes straight to Claude or OpenAI on <strong>your own login</strong>. It’s just a shortcut for /voice in Claude Code and Codex.</p>
@@ -183,7 +192,7 @@
           <span class="track" aria-hidden="true"><span></span></span>
           <span class="num">01</span>
           <h3>Hold and speak</h3>
-          <p>Hold ⌃⌥Space, or tap Caps Lock. Audio stays in memory on your Mac.</p>
+          <p>Hold ⌃⌥Space, or Ctrl+Alt+Space on Windows. Audio stays in memory on your computer.</p>
         </li>
         <li>
           <span class="track" aria-hidden="true"><span></span></span>
