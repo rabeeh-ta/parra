@@ -6,7 +6,7 @@
 
 <p align="center">Hold a key, talk, let go. Your words land in whatever you're typing.</p>
 
-Parra is a macOS menu bar app for dictation, and the whole download is **1.1 MB**. That's about as small as a dictation app gets: it's native Swift and ships no speech model. Transcription runs through Claude Code or Codex on your Claude or ChatGPT account, free plans included, so dictation costs nothing extra. Want it faster? Add your own OpenAI API key.
+Parra is a macOS menu bar app for English dictation. Everything runs on your Mac: no account, no internet, no cost. The whole download is **under 40 MB**, speech model included. That model is [TinyASR](https://github.com/dkaraush/tinyasr), open-sourced by Telegram, and it transcribes while you talk, so the text lands moments after you let go.
 
 <p align="center">
   <picture>
@@ -15,7 +15,7 @@ Parra is a macOS menu bar app for dictation, and the whole download is **1.1 MB*
   </picture>
 </p>
 
-**[Download Parra.dmg](https://github.com/rabeeh-ta/parra/releases/latest/download/Parra.dmg)** (1.1 MB) · macOS 11+, Apple silicon and Intel
+**[Download Parra.dmg](https://github.com/rabeeh-ta/parra/releases/latest/download/Parra.dmg)** (under 40 MB) · macOS 11+, Apple silicon and Intel
 
 ## Use it
 
@@ -23,13 +23,9 @@ Parra is a macOS menu bar app for dictation, and the whole download is **1.1 MB*
 2. Follow the setup guide: microphone, Accessibility (for paste) and your shortcut.
 3. Hold **⌃⌥Space**, speak, release. The text is pasted where your cursor is.
 
-You need one of:
+Spelling follows your Mac's language: American, British, Canadian or Australian English.
 
-- **Claude Code**, signed in with `claude auth login`
-- **Codex CLI**, signed in with `codex login` (ChatGPT)
-- **An OpenAI API key** (faster, billed per use, kept in your Keychain)
-
-The menu bar icon keeps your last five transcripts. **Settings** (⌘,) switches service and shortcut: ⌃⌥Space, F8, Caps Lock (tap to start, tap to send) or one you record.
+The menu bar icon keeps your last five transcripts. **Settings** (⌘,) changes the shortcut: ⌃⌥Space, F8, Caps Lock (tap to start, tap to send) or one you record.
 
 <details>
 <summary>macOS says it can't verify Parra</summary>
@@ -41,7 +37,7 @@ Parra isn't notarized yet. Click **Done**, open **System Settings → Privacy & 
 <details>
 <summary>Privacy</summary>
 
-Audio stays in memory and goes only to the service you picked. Parra stores your last five transcripts locally, nothing else. Claude Code and Codex use undocumented dictation endpoints that may change.
+Your voice never leaves your Mac. Audio stays in memory and is gone once it becomes text. Parra stores your last five transcripts locally, nothing else. It goes online only to check GitHub for updates.
 
 </details>
 
@@ -53,8 +49,8 @@ Audio stays in memory and goes only to the service you picked. Parra stores your
 ./make-signing-certificate.sh # one-time: create the Parra Self-Signed certificate
 ```
 
-Needs Apple's Command Line Tools (and Python 3.10+ for the DMG). Builds sign with the **Parra Self-Signed** certificate when it's in your keychain, so macOS keeps Parra's permissions across rebuilds and updates; set `PARRA_SIGN_IDENTITY` to use a different identity. Pushes to `master` build the DMG, publish a GitHub release and deploy `website/` to GitHub Pages. The release workflow signs with the `PARRA_SIGNING_CERTIFICATE` and `PARRA_SIGNING_CERTIFICATE_PASSWORD` secrets and fails without them; `make-signing-certificate.sh` prints the commands to set them.
+Needs Apple's Command Line Tools and [Rust](https://rustup.rs) (and Python 3.10+ for the DMG). The first build runs `fetch-speech.sh`, which downloads the speech model from Hugging Face and builds the TinyASR library, both pinned to exact versions. Builds sign with the **Parra Self-Signed** certificate when it's in your keychain, so macOS keeps Parra's permissions across rebuilds and updates; set `PARRA_SIGN_IDENTITY` to use a different identity. Pushes to `master` build the DMG, publish a GitHub release and deploy `website/` to GitHub Pages. The release workflow signs with the `PARRA_SIGNING_CERTIFICATE` and `PARRA_SIGNING_CERTIFICATE_PASSWORD` secrets and fails without them; `make-signing-certificate.sh` prints the commands to set them.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). TinyASR is Apache 2.0 and Silero VAD is MIT; see [the notices](Resources/ThirdPartyNotices.txt).

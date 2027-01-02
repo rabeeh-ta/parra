@@ -17,32 +17,19 @@ enum PasteAccess {
 struct SetupProbe {
     var microphone: () -> AVAuthorizationStatus = { AVCaptureDevice.authorizationStatus(for: .audio) }
     var canPaste: () -> Bool = { PasteAccess.isGranted }
-    var readiness: (Harness) -> Harness.Readiness = { $0.readiness }
 
-    /// Whether Parra can record, paste, and transcribe.
+    /// Whether Parra can record and paste.
     var isComplete: Bool {
         microphone() == .authorized && canPaste()
-            && (OpenAIKey.exists || Harness.allCases.contains { readiness($0) == .ready })
     }
 }
 
-/// The setup guide: what Parra does, its two permissions, the shortcut, and a check that a harness is ready.
+/// The setup guide: what Parra does, its two permissions and the shortcut.
 final class Onboarding: NSObject, NSWindowDelegate {
-    enum Page: Int, CaseIterable { case welcome, microphone, accessibility, shortcut, harness }
+    enum Page: Int, CaseIterable { case welcome, microphone, accessibility, shortcut }
 
     struct Hooks {
         var shortcut: () -> Shortcut
-        var harness: () -> Harness
-        var chooseHarness: (Harness) -> Void
-        /// Whether dictation uses the person's own OpenAI API key instead of a free harness.
-        var usesOpenAIKey: () -> Bool
-        var hasOpenAIKey: () -> Bool
-        /// Saves a pasted key and switches dictation to it. False if the Keychain refused it.
-        var saveOpenAIKey: (String) -> Bool
-        /// Switches dictation to the key saved earlier.
-        var useOpenAIKey: () -> Void
-        /// Goes back to the free harness, keeping any saved key.
-        var useFreeHarness: () -> Void
         var finish: () -> Void
         var close: () -> Void
     }
@@ -50,15 +37,7 @@ final class Onboarding: NSObject, NSWindowDelegate {
     private struct State: Equatable {
         var microphone: AVAuthorizationStatus
         var canPaste: Bool
-        var services: ServiceRows.State
         var shortcut: Shortcut
-
-        var harness: Harness { services.harness }
-        var readiness: [Harness: Harness.Readiness] { services.readiness }
-        var usesKey: Bool { services.usesKey }
-        func isReady(_ harness: Harness) -> Bool { services.isReady(harness) }
-        var anyReady: Bool { services.anyReady }
-        var canDictate: Bool { anyReady || usesKey }
     }
 
     private static let bodyWidth: CGFloat = 576
@@ -75,16 +54,6 @@ final class Onboarding: NSObject, NSWindowDelegate {
     private let backButton = NSButton(title: "Back", target: nil, action: nil)
     private let nextButton = NSButton(title: "Continue", target: nil, action: nil)
     private var state: State?
-    private lazy var services = ServiceRows(width: Self.bodyWidth, actions: ServiceRows.Actions(
-        chooseHarness: { [unowned self] in
-            self.hooks.chooseHarness($0)
-            self.hooks.useFreeHarness()
-        },
-        useKey: { [unowned self] in self.hooks.useOpenAIKey() },
-        saveKey: { [unowned self] in self.hooks.saveOpenAIKey($0) },
-        removeKey: nil,
-        changed: { [unowned self] in self.refresh() }
-    ))
     private var refresher: Timer?
 
     var scene: Scene? { stage.subviews.first as? Scene }
@@ -110,7 +79,7 @@ final class Onboarding: NSObject, NSWindowDelegate {
         if !window.isVisible { window.center() }
         window.makeKeyAndOrderFront(nil)
         guard refresher == nil else { return }
-        // Permissions change in System Settings and harnesses get installed in Terminal; follow along.
+        // Permissions change in System Settings; follow along.
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.refresh() }
         RunLoop.main.add(timer, forMode: .common)
         refresher = timer
@@ -132,22 +101,11 @@ final class Onboarding: NSObject, NSWindowDelegate {
     // MARK: - State
 
     private func currentState() -> State {
-        let readiness = page == .harness
-            ? Dictionary(uniqueKeysWithValues: Harness.allCases.map { ($0, probe.readiness($0)) })
-            : [:]
-        let services = ServiceRows.State(readiness: readiness, harness: hooks.harness(),
-                                         usesKey: page == .harness && hooks.usesOpenAIKey(),
-                                         hasKey: page == .harness && hooks.hasOpenAIKey())
-        return State(microphone: probe.microphone(), canPaste: probe.canPaste(), services: services, shortcut: hooks.shortcut())
+        return State(microphone: probe.microphone(), canPaste: probe.canPaste(), shortcut: hooks.shortcut())
     }
 
     private func refresh() {
-        var next = currentState()
-        // Default to a harness that works, so a Codex-only Mac doesn't stay set to Claude Code.
-        if page == .harness, !next.isReady(next.harness), let ready = Harness.allCases.first(where: next.isReady) {
-            hooks.chooseHarness(ready)
-            next.services.harness = ready
-        }
+        let next = currentState()
         guard next != state else { return }
         let gainedAccess = state.map {
             (!$0.canPaste && next.canPaste) || ($0.microphone != .authorized && next.microphone == .authorized)
@@ -223,8 +181,7 @@ final class Onboarding: NSObject, NSWindowDelegate {
         switch page {
         case .welcome: nextButton.title = "Get Started"
         case .microphone, .accessibility: nextButton.title = waiting ? "Skip for Now" : "Continue"
-        case .shortcut: nextButton.title = "Continue"
-        case .harness: nextButton.title = "Finish"
+        case .shortcut: nextButton.title = "Finish"
         }
         // While a step waits on an action, Return belongs to that action's button.
         nextButton.keyEquivalent = waiting ? "" : "\r"
@@ -245,7 +202,6 @@ final class Onboarding: NSObject, NSWindowDelegate {
 
     @objc private func goNext() {
         guard let next = Page(rawValue: page.rawValue + 1) else {
-            guard services.saveTypedKey() else { return }
             hooks.finish()
             window.close()
             return
@@ -268,15 +224,6 @@ final class Onboarding: NSObject, NSWindowDelegate {
             return MicrophoneScene(granted: state.microphone == .authorized)
         case .accessibility: return PrivacyScene(.accessibility, granted: state.canPaste)
         case .shortcut: return ShortcutScene(shortcut: state.shortcut)
-        case .harness:
-            if state.usesKey { return HarnessScene(step: .ready("OpenAI API", detail: "Your key")) }
-            if state.anyReady { return HarnessScene(step: .ready(state.harness.rawValue, detail: "Signed in")) }
-            // Show the step closest to working: a sign-in beats an install.
-            let candidates = [state.harness] + Harness.allCases.filter { $0 != state.harness }
-            if let signedOut = candidates.first(where: { state.readiness[$0] == .signedOut }) {
-                return HarnessScene(step: .command(signedOut.signInCommand, note: "a browser opens; sign in there"))
-            }
-            return HarnessScene(step: .command(state.harness.installCommand, note: "wait for it to finish, then come back"))
         }
     }
 
@@ -288,6 +235,7 @@ final class Onboarding: NSObject, NSWindowDelegate {
             return [
                 heading("Welcome to Parra"),
                 paragraph("Hold a shortcut, speak, and let go. Parra types your words where your cursor is."),
+                hint("lock.fill", "English speech becomes text right on your Mac. Nothing you say leaves it."),
                 hint("menubar.arrow.up.rectangle", "Parra lives in the menu bar, not the Dock.")
             ]
 
@@ -330,22 +278,6 @@ final class Onboarding: NSObject, NSWindowDelegate {
                                                 : "Let go to stop. Your words appear at your cursor."),
                 hint("keyboard", "Change it any time in Parra’s Settings.")
             ]
-
-        case .harness:
-            let ready = state.canDictate
-            var views: [NSView] = [
-                heading(ready ? "You’re all set" : "Install Claude Code or Codex"),
-                paragraph(ready ? "\(hold) in any app to dictate." : "Parra needs one of them to turn speech into text. It’s free with your subscription.")
-            ]
-            views += services.harnessRows(state.services)
-            if !ready {
-                views.append(callout("exclamationmark.triangle.fill",
-                                     "Parra won’t work until one is installed and signed in. Paste a command into Terminal and press Return.",
-                                     .systemOrange))
-                views.append(button("Open Terminal", #selector(openTerminal)))
-            }
-            views += services.keyRows(state.services)
-            return views
         }
     }
 
@@ -362,10 +294,6 @@ final class Onboarding: NSObject, NSWindowDelegate {
     }
 
     @objc private func openAccessibility() { PasteAccess.request() }
-
-    @objc private func openTerminal() {
-        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
-    }
 
     // MARK: - Building blocks
 
@@ -419,15 +347,6 @@ final class Onboarding: NSObject, NSWindowDelegate {
         view.alignment = .top
         view.spacing = 8
         return view
-    }
-
-    private func callout(_ symbol: String, _ text: String, _ colour: NSColor) -> NSView {
-        let content = NSStackView(views: [symbolView(symbol, colour),
-                                          wrapping(text, size: 12.5, colour: .labelColor, width: Self.bodyWidth - 50)])
-        content.alignment = .top
-        content.spacing = 8
-        return fullWidth(Card(content, tint: colour.withAlphaComponent(0.1), border: colour.withAlphaComponent(0.35),
-                              padding: NSEdgeInsets(top: 9, left: 12, bottom: 9, right: 12)))
     }
 
     /// Numbered steps on one line, matching the numbers in the picture above.

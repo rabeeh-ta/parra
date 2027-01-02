@@ -289,24 +289,6 @@ h1 em {
   stroke-linecap: round;
 }
 
-.logos { display: flex; }
-
-.logos span {
-  display: grid;
-  place-items: center;
-  width: calc(34 * var(--u));
-  height: calc(34 * var(--u));
-  margin-right: calc(-8 * var(--u));
-  overflow: hidden;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 6px rgb(0 0 0 / .12);
-}
-
-.logos span:first-child img { width: 66%; }
-.logos span:last-child img { width: 120%; max-width: none; }
-
 /* Orbiting scene */
 
 .scene {
@@ -430,8 +412,14 @@ h1 em {
   box-shadow: 0 calc(8 * var(--u)) calc(18 * var(--u)) calc(-8 * var(--u)) rgb(0 0 0 / .35);
 }
 
-.claude .app img { width: 64%; }
-.codex .app img { width: 100%; }
+.app svg {
+  width: 52%;
+  fill: none;
+  stroke: #2b2b28;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 .tile.brand strong {
   align-self: auto;
@@ -458,8 +446,8 @@ h1 em {
   box-shadow: 0 0 0 calc(2 * var(--u)) rgb(76 194 107 / .2);
 }
 
-.tile.claude { background: linear-gradient(165deg, #fdf5ef, #ecd3c3); color: #6f4532; }
-.tile.codex { background: linear-gradient(165deg, #2e2e2d, #0d0d0c); color: #f2f2ee; }
+.tile.engine { background: linear-gradient(165deg, #fdf5ef, #ecd3c3); color: #6f4532; }
+.tile.offline { background: linear-gradient(165deg, #2e2e2d, #0d0d0c); color: #f2f2ee; }
 
 /* Bottom corners */
 
@@ -941,7 +929,6 @@ h1 em {
   .float p { font-size: 14px; }
   .wave { width: 40px; height: 40px; }
   .wave svg { width: 20px; }
-  .logos span { width: 34px; height: 34px; margin-right: -8px; }
 
   .note {
     order: 4;

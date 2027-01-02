@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Claude Code and Codex already include speech-to-text. Parra is a tiny Mac menu bar app that brings it to every app, with no extra dictation subscription or local model.">
-  <title>Parra — You already have a dictation app</title>
+  <meta name="description" content="Parra is a tiny Mac menu bar app for English dictation in every app. The speech model is built in, so it works offline and your voice never leaves your Mac.">
+  <title>Parra — Dictation that stays on your Mac</title>
   <link rel="icon" href="logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,8 +20,8 @@
       </header>
 
       <section class="intro" aria-labelledby="title">
-        <h1 id="title">You already have<em>a dictation app.</em></h1>
-        <p class="sub">Claude Code and Codex come with <span class="nowrap">speech-to-text</span> built in. Parra puts it behind one shortcut, in every app on your Mac.</p>
+        <h1 id="title">Dictation that<em>stays on your Mac.</em></h1>
+        <p class="sub">Hold a shortcut, talk, let go. Parra turns English <span class="nowrap">speech into text</span> in any app, with no account and no internet.</p>
         <div class="actions">
           <a class="button dark" href="https://github.com/rabeeh-ta/parra/releases/latest/download/Parra.dmg">
             Download for Mac
@@ -56,16 +56,13 @@
       </article>
 
       <article class="float right">
-        <span class="logos" aria-hidden="true">
-          <span><img src="claude.svg" alt=""></span>
-          <span><img src="codex.svg" alt=""></span>
-        </span>
-        <h2>No extra subscription.</h2>
-        <p>Runs on the Claude or ChatGPT plan you already pay for.</p>
+        <span class="wave" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9"/></svg></span>
+        <h2>Free and private.</h2>
+        <p>No subscription, no sign-in. Nothing you say is uploaded.</p>
       </article>
 
       <figure class="scene" aria-labelledby="flow">
-        <figcaption id="flow" class="visually-hidden">Hold the shortcut and speak. The speech-to-text built into Claude Code or Codex transcribes it, and Parra pastes the text into the active field.</figcaption>
+        <figcaption id="flow" class="visually-hidden">Hold the shortcut and speak. The speech model inside Parra transcribes it on your Mac, and Parra pastes the text into the active field.</figcaption>
         <div class="orbit" aria-hidden="true">
           <img class="mic" src="mic.png" alt="" width="306" height="644">
           <div class="ring">
@@ -74,15 +71,15 @@
             <div class="tile blank" style="--face: 0deg; --a: 222deg; --y: -78; --w: 84; --h: 120"></div>
             <div class="tile blank" style="--a: -70deg; --y: -96; --w: 72; --h: 92"></div>
             <div class="tile blank" style="--a: 84deg; --y: 18; --w: 74; --h: 190"></div>
-            <div class="tile brand claude" style="--a: -63deg; --face: 38deg; --y: 92; --w: 156; --h: 166">
-              <span class="app"><img src="claude.svg" alt=""></span>
-              <strong>Claude Code</strong>
-              <small><i></i>Signed in</small>
+            <div class="tile brand engine" style="--a: -63deg; --face: 38deg; --y: 92; --w: 156; --h: 166">
+              <span class="app"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg></span>
+              <strong>TinyASR</strong>
+              <small><i></i>Built in</small>
             </div>
-            <div class="tile brand codex" style="--a: 61deg; --face: -40deg; --y: 124; --w: 156; --h: 166">
-              <span class="app"><img src="codex.svg" alt=""></span>
-              <strong>Codex</strong>
-              <small><i></i>Signed in</small>
+            <div class="tile brand offline" style="--a: 61deg; --face: -40deg; --y: 124; --w: 156; --h: 166">
+              <span class="app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M8.5 16a5 5 0 0 1 7 0M5 12.5a10 10 0 0 1 4.5-2.6M14.5 9.9a10 10 0 0 1 4.5 2.6M2 9a15 15 0 0 1 4.3-2.8M10.5 5a15 15 0 0 1 11.5 4M12 19.5h.01"/></svg></span>
+              <strong>Offline</strong>
+              <small><i></i>Always ready</small>
             </div>
             <div class="tile card" style="--a: -30deg; --y: -58; --w: 206; --h: 92">
               <span class="glyph lime"><svg viewBox="0 0 16 16"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2"/></svg></span>
@@ -92,7 +89,7 @@
             <div class="tile card" style="--a: -2deg; --y: 82; --w: 268; --h: 92">
               <span class="glyph violet"><svg viewBox="0 0 16 16"><path d="M8 1.5c.4 3.6 2.4 5.6 6 6-3.6.4-5.6 2.4-6 6-.4-3.6-2.4-5.6-6-6 3.6-.4 5.6-2.4 6-6z"/></svg></span>
               <strong>Transcribe</strong>
-              <small>Built into Claude Code or Codex.</small>
+              <small>Right on your Mac.</small>
             </div>
             <div class="tile card" style="--a: 48deg; --y: -6; --w: 200; --h: 92">
               <span class="glyph peach"><svg viewBox="0 0 16 16"><path d="M5.5 2.5h1.5a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5.5M10.5 2.5H9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h1.5"/></svg></span>
@@ -115,7 +112,7 @@
         <svg class="drive" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="12.5" width="19" height="8" rx="2"/><path d="M4.5 12.5 7 5.3A2 2 0 0 1 8.9 4h6.2a2 2 0 0 1 1.9 1.3l2.5 7.2M6.5 16.5h.01M9.5 16.5h.01"/></svg>
         <div>
           <span class="rule" aria-hidden="true"></span>
-          <p>~1.0 MB installed.<br>No model to download.</p>
+          <p>~41 MB installed.<br>Speech model included.</p>
         </div>
       </div>
     </div>
@@ -123,13 +120,13 @@
 
   <section class="how" id="how" aria-labelledby="how-title">
     <div class="how-inner">
-      <h2 id="how-title">It runs on<em>your own login.</em></h2>
-      <p class="how-sub">Parra has no account, model or server of its own. It uses the Claude Code or Codex that’s already installed and signed in on your Mac.</p>
+      <h2 id="how-title">It runs on<em>your own Mac.</em></h2>
+      <p class="how-sub">Parra has no account and no server. It comes with TinyASR, Telegram’s open-source speech model for English, and runs it on your Mac.</p>
 
       <div class="visual">
         <figure class="stage">
           <canvas id="terrain" width="640" height="286" aria-hidden="true"></canvas>
-          <figcaption class="visually-hidden">An animated path runs from your microphone, through Parra, to your own Claude Code or Codex, and ends at your cursor.</figcaption>
+          <figcaption class="visually-hidden">An animated path runs from your microphone, through Parra, to the speech model on your Mac, and ends at your cursor.</figcaption>
         </figure>
         <aside class="install" aria-labelledby="install-title">
           <h3 id="install-title" class="visually-hidden">Install Parra and allow its permissions</h3>
@@ -175,7 +172,7 @@
             <p>Parra then installs and opens. You only do this once. No button? Double-click Parra again first: it shows for about an hour after macOS blocks the app. On macOS 11 or 12, look in System Preferences › Security &amp; Privacy › General.</p>
           </div>
         </aside>
-        <p class="fine">Parra has <strong>no servers</strong> and <strong>saves no audio</strong>. Your voice goes straight to Claude or OpenAI on <strong>your own login</strong>. It’s just a shortcut for /voice in Claude Code and Codex.</p>
+        <p class="fine">Parra has <strong>no servers</strong> and <strong>saves no audio</strong>. Your voice is turned into text <strong>on your Mac</strong> and goes nowhere else. Parra goes online only to check for its own updates.</p>
       </div>
 
       <ol class="steps">
@@ -188,14 +185,14 @@
         <li>
           <span class="track" aria-hidden="true"><span></span></span>
           <span class="num">02</span>
-          <h3>Sent with your login</h3>
-          <p>On release, Parra sends the clip using your Claude Code or Codex sign-in.</p>
+          <h3>Transcribed as you talk</h3>
+          <p>The built-in speech model starts while you’re still speaking.</p>
         </li>
         <li>
           <span class="track" aria-hidden="true"><span></span></span>
           <span class="num">03</span>
-          <h3>Your plan transcribes</h3>
-          <p>The speech-to-text built into Claude Code or Codex sends back the words. No extra subscription.</p>
+          <h3>Let go</h3>
+          <p>The last words finish in a moment, with punctuation and capitals in place.</p>
         </li>
         <li>
           <span class="track" aria-hidden="true"><span></span></span>

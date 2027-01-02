@@ -11,7 +11,7 @@ let visible = true;
 let lastProgress = -1;
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const marks = {};
-for (const [name, source] of Object.entries({ parra: "parra.png", claude: "claude.svg", codex: "codex.svg" })) {
+for (const [name, source] of Object.entries({ parra: "parra.png" })) {
   const image = new Image();
   image.addEventListener("load", () => draw());
   image.src = source;
@@ -74,7 +74,7 @@ function badge(x, y, type, active) {
   ];
   block(x - .66, y - .66, 0, 1.32, 1.32, 8, colors[type]);
   const [sx, sy] = iso(x, y, 30);
-  const width = type === 2 ? 76 : 56;
+  const width = 56;
   const left = sx - width / 2;
   const top = sy - 48;
   const border = active ? "#805200" : "#2b3021";
@@ -95,8 +95,12 @@ function badge(x, y, type, active) {
   } else if (type === 1) {
     drawMark("parra", sx - 25, top - 1, 50);
   } else if (type === 2) {
-    drawMark("claude", sx - 30, top + 9, 26);
-    drawMark("codex", sx + 5, top + 9, 26);
+    for (let pin = 0; pin < 3; pin++) {
+      rect(sx - 9 + pin * 7, top + 8, 3, 28, icon);
+      rect(sx - 15, top + 14 + pin * 7, 29, 3, icon);
+    }
+    rect(sx - 11, top + 12, 21, 20, icon);
+    rect(sx - 6, top + 17, 11, 10, "#f1c4a0");
   } else {
     rect(sx - 17, top + 15, 34, 17, icon);
     rect(sx - 14, top + 18, 28, 11, "#f2f5dc");

@@ -1,14 +1,9 @@
 import AppKit
 
-/// Parra's settings: how speech becomes text, and the shortcut that starts dictation.
-/// Quick actions, like History and switching harness, stay in the menu.
+/// Parra's settings: the shortcut that starts dictation, and updates.
+/// Quick actions, like History, stay in the menu.
 final class SettingsWindow: NSObject, NSWindowDelegate {
     struct Hooks {
-        var services: () -> ServiceRows.State
-        var chooseHarness: (Harness) -> Void
-        var useOpenAIKey: () -> Void
-        var saveOpenAIKey: (String) -> Bool
-        var removeOpenAIKey: () -> Void
         /// The active shortcut, or nil when none could be registered.
         var shortcut: () -> Shortcut?
         var customShortcuts: () -> [Shortcut]
@@ -21,7 +16,6 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     private struct State: Equatable {
-        var services: ServiceRows.State
         var shortcut: Shortcut?
         var customShortcuts: [Shortcut]
         var updateStatus: UpdateStatus
@@ -35,14 +29,6 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private var state: State?
     private var refresher: Timer?
     private var releasePage: URL?
-    private lazy var services = ServiceRows(width: Self.bodyWidth, actions: ServiceRows.Actions(
-        chooseHarness: { [unowned self] in self.hooks.chooseHarness($0) },
-        useKey: { [unowned self] in self.hooks.useOpenAIKey() },
-        saveKey: { [unowned self] in self.hooks.saveOpenAIKey($0) },
-        removeKey: { [unowned self] in self.hooks.removeOpenAIKey() },
-        changed: { [unowned self] in self.redraw() }
-    ))
-
     init(hooks: Hooks) {
         self.hooks = hooks
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Self.bodyWidth + 48, height: 400),
@@ -71,7 +57,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         if !window.isVisible { window.center() }
         window.makeKeyAndOrderFront(nil)
         guard refresher == nil else { return }
-        // Harnesses get installed and signed in from Terminal; follow along while the window is open.
+        // Updates move along on their own; follow them while the window is open.
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.refresh() }
         RunLoop.main.add(timer, forMode: .common)
         refresher = timer
@@ -83,7 +69,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     private func currentState() -> State {
-        State(services: hooks.services(), shortcut: hooks.shortcut(), customShortcuts: hooks.customShortcuts(),
+        State(shortcut: hooks.shortcut(), customShortcuts: hooks.customShortcuts(),
               updateStatus: hooks.updateStatus())
     }
 
@@ -105,10 +91,6 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private func render(_ state: State) {
         body.arrangedSubviews.forEach { $0.removeFromSuperview() }
         var views: [NSView] = []
-        views += section("Transcription", "Claude Code and Codex are free with your subscription.")
-        views += services.harnessRows(state.services)
-        views += services.keyRows(state.services)
-        views.append(spacer())
         views += section("Shortcut", "Hold a shortcut while you talk, or tap Caps Lock to start and stop.")
         views.append(shortcutCard(state))
         views.append(button("Record New Shortcut…", #selector(recordShortcut)))
@@ -264,4 +246,35 @@ private final class ShortcutRadio: NSButton {
 
 private final class ShortcutButton: NSButton {
     var shortcut: Shortcut?
+}
+
+/// A rounded panel drawn at display time, so its colours follow light and dark mode.
+final class Card: NSView {
+    private let tint: NSColor
+    private let border: NSColor
+
+    init(_ content: NSView, tint: NSColor = NSColor.labelColor.withAlphaComponent(0.04),
+         border: NSColor = .separatorColor, padding: NSEdgeInsets) {
+        self.tint = tint
+        self.border = border
+        super.init(frame: .zero)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        NSLayoutConstraint.activate([
+            content.topAnchor.constraint(equalTo: topAnchor, constant: padding.top),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: padding.left),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -padding.right),
+            content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -padding.bottom)
+        ])
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
+        tint.setFill()
+        path.fill()
+        border.setStroke()
+        path.stroke()
+    }
 }

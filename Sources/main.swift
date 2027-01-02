@@ -6,7 +6,6 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let defaults = UserDefaults.standard
     private let microphone = Microphone()
     private let indicator = Indicator()
-    private var harness = Harness.claude
     // Created in start(), so the copy that only installs from the disk image never shows one.
     private lazy var status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var shortcut = Shortcut.initial
@@ -15,13 +14,13 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var capsLock: CapsLockKey?
     private var eventHandler: EventHandlerRef?
     private var recording: UUID?
-    private var liveDictation: LiveDictation?
+    private var speech: SpeechDictation?
     private var releasing = false
     private var requestingMicrophoneAccess = false
     private var isTranscribing = false
     private var pendingDictations: [Dictation] = []
     private var configuringShortcut = false
-    private var audio = Data()
+    private var recordedBytes = 0
     private var peak: CGFloat = 0
     private var history: [String] = []
     private let historyMenu = NSMenu()
@@ -33,19 +32,8 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let emptyHistoryItem = NSMenuItem(title: "No transcripts yet", action: nil, keyEquivalent: "")
 
     private struct Dictation {
-        let audio: Data
-        let harness: Harness
-        /// Set when the audio streamed to the service while the person talked.
-        let live: LiveDictation?
+        let speech: SpeechDictation
         let destination: PasteDestination
-
-        var serviceName: String { live?.serviceName ?? harness.rawValue }
-    }
-
-    /// The free harness is the default. A saved OpenAI API key is a paid, opt-in upgrade that takes over
-    /// until the person picks a harness again.
-    private var usesOpenAIKey: Bool {
-        defaults.bool(forKey: "useOpenAIKey") && OpenAIKey.exists
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -85,7 +73,6 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self?.checkForUpdates()
             }
         }
-        harness = defaults.string(forKey: "harness").flatMap(Harness.init(rawValue:)) ?? .claude
         history = Array((defaults.stringArray(forKey: "history") ?? []).prefix(5))
         if history.isEmpty { historyMenu.addItem(emptyHistoryItem) }
         for text in history { historyMenu.addItem(transcriptItem(text)) }
@@ -134,17 +121,6 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if onboarding == nil {
             onboarding = Onboarding(hooks: Onboarding.Hooks(
                 shortcut: { [unowned self] in self.shortcut },
-                harness: { [unowned self] in self.harness },
-                chooseHarness: { [unowned self] in self.use($0) },
-                usesOpenAIKey: { [unowned self] in self.usesOpenAIKey },
-                hasOpenAIKey: { OpenAIKey.exists },
-                saveOpenAIKey: { [unowned self] key in
-                    guard OpenAIKey.save(key) else { return false }
-                    self.defaults.set(true, forKey: "useOpenAIKey")
-                    return true
-                },
-                useOpenAIKey: { [unowned self] in self.defaults.set(true, forKey: "useOpenAIKey") },
-                useFreeHarness: { [unowned self] in self.defaults.set(false, forKey: "useOpenAIKey") },
                 finish: { [unowned self] in
                     self.defaults.set(true, forKey: "setupComplete")
                     self.indicator.show(self.shortcut.readyHint, dismissAfter: 3)
@@ -159,24 +135,6 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func showSettings() {
         if settings == nil {
             settings = SettingsWindow(hooks: SettingsWindow.Hooks(
-                services: { [unowned self] in
-                    ServiceRows.State(readiness: Dictionary(uniqueKeysWithValues: Harness.allCases.map { ($0, $0.readiness) }),
-                                      harness: self.harness, usesKey: self.usesOpenAIKey, hasKey: OpenAIKey.exists)
-                },
-                chooseHarness: { [unowned self] in
-                    self.defaults.set(false, forKey: "useOpenAIKey")
-                    self.use($0)
-                },
-                useOpenAIKey: { [unowned self] in self.defaults.set(true, forKey: "useOpenAIKey") },
-                saveOpenAIKey: { [unowned self] key in
-                    guard OpenAIKey.save(key) else { return false }
-                    self.defaults.set(true, forKey: "useOpenAIKey")
-                    return true
-                },
-                removeOpenAIKey: { [unowned self] in
-                    OpenAIKey.remove()
-                    self.defaults.removeObject(forKey: "useOpenAIKey")
-                },
                 shortcut: { [unowned self] in self.hotkey != nil || self.capsLock != nil ? self.shortcut : nil },
                 customShortcuts: { [unowned self] in self.customShortcuts },
                 selectShortcut: { [unowned self] in self.chooseShortcut($0) },
@@ -223,25 +181,6 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let harnessMenu = NSMenu()
-        let usingKey = usesOpenAIKey
-        for choice in Harness.allCases {
-            let title = choice.isInstalled ? choice.rawValue : choice.installMessage
-            let item = NSMenuItem(title: title, action: #selector(selectHarness(_:)), keyEquivalent: "")
-            item.target = self
-            item.state = !usingKey && choice == harness ? .on : .off
-            item.representedObject = choice.rawValue
-            harnessMenu.addItem(item)
-        }
-        harnessMenu.addItem(.separator())
-        let keyItem = NSMenuItem(title: OpenAIKey.exists ? "OpenAI API · Paid" : "Add OpenAI API Key…",
-                                 action: #selector(selectOpenAIKey(_:)), keyEquivalent: "")
-        keyItem.target = self
-        keyItem.state = usingKey ? .on : .off
-        keyItem.toolTip = "Optional. Streams your voice to OpenAI while you talk, so text appears sooner. Billed to your OpenAI account; Claude Code and Codex stay free."
-        harnessMenu.addItem(keyItem)
-        addSection("Harness", submenu: harnessMenu, to: menu)
-
         addSection("History", submenu: historyMenu, to: menu)
 
         menu.addItem(.separator())
@@ -266,7 +205,7 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.target = self
             menu.addItem(item)
         }
-        // Offer the guide only while something is missing; it comes back if access or sign-in is lost.
+        // Offer the guide only while something is missing; it comes back if access is lost.
         if !SetupProbe().isComplete {
             let setup = NSMenuItem(title: "Set Up Parra…", action: #selector(showSetup), keyEquivalent: "")
             setup.target = self
@@ -372,30 +311,6 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
-    @objc private func selectHarness(_ sender: NSMenuItem) {
-        guard !requestingMicrophoneAccess, recording == nil,
-              let name = sender.representedObject as? String,
-              let choice = Harness(rawValue: name) else { return }
-        guard choice.isInstalled else {
-            indicator.show(choice.installMessage, dismissAfter: 5)
-            return
-        }
-        defaults.set(false, forKey: "useOpenAIKey")
-        use(choice)
-    }
-
-    @objc private func selectOpenAIKey(_ sender: NSMenuItem) {
-        guard !requestingMicrophoneAccess, recording == nil else { return }
-        guard OpenAIKey.exists else { return showSettings() }
-        defaults.set(true, forKey: "useOpenAIKey")
-        indicator.show("Using your OpenAI API key", dismissAfter: 2)
-    }
-
-    private func use(_ choice: Harness) {
-        harness = choice
-        defaults.set(choice.rawValue, forKey: "harness")
-    }
-
     private func chooseShortcut(_ choice: Shortcut) {
         guard !requestingMicrophoneAccess, recording == nil, !configuringShortcut else { return }
         activate(choice)
@@ -496,11 +411,6 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func press() {
         guard !configuringShortcut, !requestingMicrophoneAccess, recording == nil else { return }
-        let usingKey = usesOpenAIKey
-        guard usingKey || harness.isInstalled else {
-            indicator.show(harness.installMessage, dismissAfter: 5)
-            return
-        }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .notDetermined:
             requestingMicrophoneAccess = true
@@ -511,36 +421,27 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
         case .authorized:
-            // Connect now, so the audio streams while the person talks.
-            var live: LiveDictation?
-            if usingKey {
-                guard let key = OpenAIKey.read() else {
-                    indicator.show("Couldn’t read your OpenAI API key", dismissAfter: 4)
-                    return
-                }
-                live = OpenAIDictation(key: key)
-            } else if harness == .claude {
-                live = ClaudeDictation()
-            }
+            // Start now, so the text is nearly done by the time the person stops talking.
+            let speech = SpeechDictation()
             let id = UUID()
             recording = id
-            liveDictation = live
-            audio.removeAll(keepingCapacity: true)
+            self.speech = speech
+            recordedBytes = 0
             peak = 0
             do {
                 try microphone.start { [weak self] chunk, level in
                     guard let self, self.recording == id else { return }
-                    self.audio.append(chunk)
-                    live?.append(chunk)
+                    self.recordedBytes += chunk.count
+                    speech.append(chunk)
                     self.peak = max(self.peak, level)
                     self.indicator.append(level)
-                    if self.audio.count >= 32_000 * 120 { self.release() }
+                    if self.recordedBytes >= 32_000 * 120 { self.release() }
                 }
                 indicator.show()
             } catch {
                 recording = nil
-                liveDictation = nil
-                live?.cancel()
+                self.speech = nil
+                speech.cancel()
                 indicator.show("Microphone unavailable", dismissAfter: 3)
             }
         default:
@@ -562,26 +463,21 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func stopRecording() {
-        guard recording != nil else { return }
+        guard recording != nil, let speech else { return }
         microphone.stop()
         recording = nil
-        let live = liveDictation
-        liveDictation = nil
-        let captured = audio
-        audio = Data()
-        guard captured.count >= 9_600 else {
-            live?.cancel()
+        self.speech = nil
+        guard recordedBytes >= 9_600 else {
+            speech.cancel()
             indicator.show(shortcut.tooShortHint, dismissAfter: 2)
             return
         }
         guard peak >= 0.02 else {
-            live?.cancel()
+            speech.cancel()
             indicator.show("No speech detected", dismissAfter: 2)
             return
         }
-        // Ask for the transcript now, even if an earlier dictation is still pasting.
-        live?.commit()
-        pendingDictations.append(Dictation(audio: captured, harness: harness, live: live, destination: PasteDestination()))
+        pendingDictations.append(Dictation(speech: speech, destination: PasteDestination()))
         indicator.show("Transcribing…")
         startNextDictation()
     }
@@ -590,16 +486,12 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard !isTranscribing, !pendingDictations.isEmpty else { return }
         isTranscribing = true
         let dictation = pendingDictations.removeFirst()
-        let deliver: (Result<String, Error>) -> Void = { result in
+        dictation.speech.finish { result in
             // AppKit tracks open menus in a nested run-loop mode.
             CFRunLoopPerformBlock(CFRunLoopGetMain(), [RunLoop.Mode.common.rawValue, RunLoop.Mode.eventTracking.rawValue] as CFArray) {
                 self.finishDictation(result, dictation: dictation)
             }
             CFRunLoopWakeUp(CFRunLoopGetMain())
-        }
-        if let live = dictation.live { return live.result(deliver) }
-        DispatchQueue.global(qos: .userInitiated).async {
-            dictation.harness.provider.transcribe(dictation.audio, completion: deliver)
         }
     }
 
@@ -641,10 +533,8 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
             } else {
                 showDictationStatus("Focus changed · Transcript saved to History", dismissAfter: 4)
             }
-        } catch let error as VoiceFailure {
-            showDictationStatus(error.message, dismissAfter: 5)
         } catch {
-            showDictationStatus("Couldn’t reach " + dictation.serviceName, dismissAfter: 4)
+            showDictationStatus(error.localizedDescription, dismissAfter: 5)
         }
     }
 }

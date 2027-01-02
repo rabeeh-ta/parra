@@ -11,12 +11,20 @@ for arg in "$@"; do
     esac
 done
 
+./fetch-speech.sh "${architectures[@]}"
+
 build_dir="$(mktemp -d)"
 trap 'rm -rf "$build_dir"' EXIT
+compiles=()
 for arch in "${architectures[@]}"; do
-    xcrun swiftc -module-cache-path "${TMPDIR:-/tmp}/parra-swift-modules" \
-        -target "$arch-apple-macosx11.0" -O Sources/*.swift -o "$build_dir/Parra-$arch"
+    # Dead stripping leaves out the parts of the speech library Parra doesn't call.
+    xcrun swiftc -module-cache-path "${TMPDIR:-/tmp}/parra-swift-modules-$arch" \
+        -target "$arch-apple-macosx11.0" -O Sources/*.swift -Xlinker -dead_strip \
+        -import-objc-header Speech/tinyasr/include/tinyasr.h "Speech/tinyasr/libtinyasr-$arch.a" \
+        -o "$build_dir/Parra-$arch" &
+    compiles+=($!)
 done
+for compile in "${compiles[@]}"; do wait "$compile"; done
 
 mkdir -p Parra.app/Contents/MacOS Parra.app/Contents/Resources
 cp Info.plist Parra.app/Contents/Info.plist
@@ -26,7 +34,9 @@ if [[ -n "${PARRA_RELEASE_BUILD:-}" ]]; then
     /usr/libexec/PlistBuddy -c "Add :ParraReleaseBuild string $PARRA_RELEASE_BUILD" "$plist"
     /usr/libexec/PlistBuddy -c "Add :ParraGitHubRepository string $PARRA_RELEASE_REPOSITORY" "$plist"
 fi
-cp Resources/Parra.icns Resources/MenuBarMic.png Parra.app/Contents/Resources/
+cp Resources/Parra.icns Resources/MenuBarMic.png Resources/ThirdPartyNotices.txt Parra.app/Contents/Resources/
+cp Speech/en.tzf.gz Speech/silero_vad.onnx.gz Parra.app/Contents/Resources/
+cp Speech/tinyasr/LICENSE Parra.app/Contents/Resources/TinyASR-LICENSE.txt
 xcrun lipo -create "$build_dir"/Parra-* -output Parra.app/Contents/MacOS/Parra
 # Drop local symbols; they only help debuggers and add about a third to the binary.
 xcrun strip -x Parra.app/Contents/MacOS/Parra
